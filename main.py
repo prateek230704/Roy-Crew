@@ -1,36 +1,54 @@
-# main.py
-from ui import terminal as ui
-from modes.chat import run_chat_mode
-from modes.agent import run_agent_mode
+#!/usr/bin/env python3
+"""ROYCREW — AI-Powered Penetration Testing Assistant.
+
+Usage:
+    python main.py
+
+Requires:
+    - OpenAI API key in .env file
+    - Python 3.10+
+    - MCP tool servers (optional, configured via menu)
+"""
+
+import asyncio
+import os
+import sys
+
+# Ensure project root is on path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from colorama import init as colorama_init
+
+# Disable OpenAI Agents SDK tracing if available
+try:
+    from agents import set_tracing_disabled
+    set_tracing_disabled(True)
+except ImportError:
+    pass
 
 
-def select_mode():
-    ui.console.print("\nSelect Mode:")
-    ui.console.print("  1 → Chat Mode")
-    ui.console.print("  2 → Agent Mode (Autonomous Pentest)")
-    ui.console.print("  3 → Exit\n")
-    return input("Select> ").strip()
+async def main():
+    colorama_init()
 
+    # Import MCP server classes
+    try:
+        from agents.mcp import MCPServerStdio, MCPServerSse
+    except ImportError:
+        MCPServerStdio = None
+        MCPServerSse = None
 
-def main():
-    ui.print_banner()
+    from core.pentest_agent import PentestAgent
 
-    while True:
-        choice = select_mode()
-
-        if choice == "1":
-            run_chat_mode()
-        elif choice == "2":
-            run_agent_mode()
-        elif choice == "3":
-            ui.console.print("[dim]Goodbye.[/dim]")
-            break
-        else:
-            ui.console.print("[dim]Invalid choice.[/dim]")
-
-        # After mode exits, show menu again
-        ui.console.print("\n[dim]Returning to main menu...[/dim]")
+    agent = PentestAgent(
+        mcp_server_stdio_cls=MCPServerStdio,
+        mcp_server_sse_cls=MCPServerSse,
+    )
+    await agent.run()
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        print("\n\nExiting ROYCREW. Goodbye!")
+        sys.exit(0)
